@@ -37,7 +37,7 @@ Every completed thing (chore, Strava run, study session, flashcard review, cooke
 
 | Phase | Ships | Status |
 |---|---|---|
-| 0 | Solution, Google login, Postgres, Railway deploy, installable PWA | 🔵 scaffolded |
+| 0 | Solution, Google login, Postgres, Railway deploy, installable PWA | ✅ live 2026-11-30 |
 | 1 | Tasks, chores, habits, `ActivityEvent`, XP + streaks, exam study tracker | |
 | 2 | Web push + Hangfire reminders | |
 | 3 | Strava import + workout log | |
@@ -49,6 +49,7 @@ Every completed thing (chore, Strava run, study session, flashcard review, cooke
 ## Known gotchas
 
 - Google OAuth consent screen must be **In production** (unverified is fine). In **Testing**, refresh tokens expire after 7 days and Gmail / Calendar sync silently stops.
-- The published service worker serves cached `index.html` for page navigations; `/auth/*` is excluded so sign-in reaches the server.
+- The published service worker serves cached `index.html` for page navigations; `/auth/*` and `/signin-*` are excluded so sign-in reaches the server.
+- Blazor assets are fingerprinted in .NET 10; the host must use `MapStaticAssets()` (not `UseStaticFiles()`) and `index.html` must reference plain names.
 - Railway terminates HTTPS at its proxy; forwarded headers are enabled so Google receives an `https://` redirect URI.
 - Login-cookie keys are stored in Postgres so redeploys don't sign you out.
