@@ -83,9 +83,6 @@ app.UseForwardedHeaders();
 if (app.Environment.IsDevelopment())
     app.UseWebAssemblyDebugging();
 
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
-
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -103,6 +100,10 @@ app.MapGet("/api/me", (ClaimsPrincipal user) => user.Identity?.IsAuthenticated =
     : new UserInfo(false, null, null, null));
 
 app.MapHealthChecks("/health");
+
+// .NET 10 publishes Blazor files with fingerprinted names (blazor.webassembly.<hash>.js).
+// MapStaticAssets reads the build's endpoint manifest, so the plain name in index.html still resolves.
+app.MapStaticAssets();
 
 app.MapFallbackToFile("index.html");
 
