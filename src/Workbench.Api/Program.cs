@@ -30,11 +30,9 @@ var allowedEmail = builder.Configuration["Auth:AllowedEmail"]
     ?? throw new InvalidOperationException("Set Auth:AllowedEmail.");
 
 builder.Services
-    .AddAuthentication(o =>
-    {
-        o.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
-        o.DefaultChallengeScheme = GoogleDefaults.AuthenticationScheme;
-    })
+    // Cookie is the default for everything, so unauthenticated API calls get the cookie handler's 401.
+    // Only /auth/login names Google explicitly.
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
     {
         o.ExpireTimeSpan = TimeSpan.FromDays(60);
@@ -91,7 +89,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/auth/login", (string? returnUrl) =>
-    Results.Challenge(new AuthenticationProperties { RedirectUri = returnUrl ?? "/" }));
+    Results.Challenge(new AuthenticationProperties { RedirectUri = returnUrl ?? "/" }, [GoogleDefaults.AuthenticationScheme]));
 
 app.MapPost("/auth/logout", async (HttpContext ctx) =>
 {
