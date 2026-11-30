@@ -1,0 +1,39 @@
+﻿@page "/"
+@inject HttpClient Http
+
+<PageTitle>Master Workbench</PageTitle>
+
+@if (user is null)
+{
+    <p>Loading…</p>
+}
+else if (!user.IsAuthenticated)
+{
+    <h1>Master Workbench</h1>
+    @if (denied)
+    {
+        <div class="alert alert-danger">That Google account isn't allowed to sign in.</div>
+    }
+    @* A normal link, not NavLink: sign-in must leave the Blazor app and go to the server. *@
+    <a class="btn btn-primary" href="/auth/login">Sign in with Google</a>
+}
+else
+{
+    <h1>Hi, @user.Name</h1>
+    <p>Phase 0 is running. Tasks, XP and the coach arrive in Phase 1.</p>
+    <form method="post" action="/auth/logout">
+        <button class="btn btn-outline-secondary" type="submit">Sign out</button>
+    </form>
+}
+
+@code {
+    [SupplyParameterFromQuery] public int? Denied { get; set; }
+
+    private UserInfo? user;
+    private bool denied => Denied == 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        user = await Http.GetFromJsonAsync<UserInfo>("api/me");
+    }
+}
