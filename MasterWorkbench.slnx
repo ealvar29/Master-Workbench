@@ -4,4 +4,7 @@
     <Project Path="src/Workbench.Client/Workbench.Client.csproj" />
     <Project Path="src/Workbench.Shared/Workbench.Shared.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Workbench.Tests/Workbench.Tests.csproj" />
+  </Folder>
 </Solution>

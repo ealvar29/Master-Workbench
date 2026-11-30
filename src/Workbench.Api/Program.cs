@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Workbench.Api.Data;
+using Workbench.Api.Endpoints;
+using Workbench.Api.Game;
 using Workbench.Shared;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -62,6 +64,8 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<AppClock>();
 builder.Services.AddHealthChecks().AddDbContextCheck<WorkbenchDbContext>();
 
 // Railway terminates HTTPS at its proxy and forwards plain HTTP. Without this the app thinks
@@ -98,6 +102,11 @@ app.MapPost("/auth/logout", async (HttpContext ctx) =>
 app.MapGet("/api/me", (ClaimsPrincipal user) => user.Identity?.IsAuthenticated == true
     ? new UserInfo(true, user.FindFirstValue(ClaimTypes.Name), user.FindFirstValue(ClaimTypes.Email), user.FindFirstValue("picture"))
     : new UserInfo(false, null, null, null));
+
+var api = app.MapGroup("/api").RequireAuthorization();
+api.MapTaskEndpoints();
+api.MapProgressEndpoints();
+api.MapStudyEndpoints();
 
 app.MapHealthChecks("/health");
 

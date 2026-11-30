@@ -10,9 +10,21 @@
 <div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
     <nav class="nav flex-column">
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">✅&nbsp; Today</NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="tasks">📝&nbsp; Tasks</NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="progress">🔥&nbsp; Progress</NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="study">📚&nbsp; Study</NavLink>
+        </div>
+        <div class="nav-item px-3 mt-3">
+            <form method="post" action="/auth/logout">
+                <button class="btn btn-link nav-link text-start w-100" type="submit">↩&nbsp; Sign out</button>
+            </form>
         </div>
     </nav>
 </div>

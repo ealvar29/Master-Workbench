@@ -10,6 +10,10 @@ Personal gamified planner: Blazor WebAssembly PWA + ASP.NET Core API (.NET 10), 
 | `Auth:AllowedEmail` | user-secrets / Railway `Auth__AllowedEmail` | the one Google account allowed to sign in |
 | `Auth:Google:ClientId` | user-secrets / Railway `Auth__Google__ClientId` | from Google Cloud Console |
 | `Auth:Google:ClientSecret` | user-secrets / Railway `Auth__Google__ClientSecret` | from Google Cloud Console |
+| `App:TimeZone` | `appsettings.json` / Railway `App__TimeZone` | IANA id, e.g. `America/Chicago`. Decides when "today" starts for streaks |
+| `Study:ExamDate` | `appsettings.json` | `2027-01-04` |
+
+Tests: `dotnet test`
 
 Google OAuth redirect URIs: `https://localhost:7187/signin-google` (local) and `https://<railway-domain>/signin-google`.
 

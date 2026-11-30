@@ -1,0 +1,71 @@
+@page "/progress"
+@inject HttpClient Http
+
+<PageTitle>Progress · Master Workbench</PageTitle>
+
+<h1 class="h3 mb-3">Progress</h1>
+
+@if (progress is null)
+{
+    <p>Loading…</p>
+}
+else
+{
+    <div class="d-flex gap-2 mb-4">
+        <div class="card flex-fill text-center">
+            <div class="card-body py-2">
+                <div class="fs-3">🔥 @progress.CurrentStreak</div>
+                <small class="text-muted">current streak</small>
+            </div>
+        </div>
+        <div class="card flex-fill text-center">
+            <div class="card-body py-2">
+                <div class="fs-3">🏆 @progress.LongestStreak</div>
+                <small class="text-muted">longest streak</small>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="h5">Last 12 weeks</h2>
+    <div class="heatmap mb-4">
+        @foreach (var day in progress.Heatmap)
+        {
+            <div class="cell level-@Level(day.Xp)" title="@day.Date.ToString("ddd MMM d"): @day.Xp XP"></div>
+        }
+    </div>
+
+    <h2 class="h5">Skills</h2>
+    @if (progress.Skills.Count == 0)
+    {
+        <p class="text-muted">Complete a task or log a study session to start levelling up.</p>
+    }
+    @foreach (var skill in progress.Skills)
+    {
+        var percent = skill.XpForNextLevel == 0 ? 0 : 100 * skill.XpIntoLevel / skill.XpForNextLevel;
+        <div class="mb-3">
+            <div class="d-flex justify-content-between">
+                <strong>@skill.Skill · Lv @skill.Level</strong>
+                <small class="text-muted">@skill.XpIntoLevel / @skill.XpForNextLevel XP</small>
+            </div>
+            <div class="progress" role="progressbar" aria-valuenow="@percent" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar" style="width: @percent%"></div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private ProgressDto? progress;
+
+    protected override async Task OnInitializedAsync() =>
+        progress = await Http.GetFromJsonAsync<ProgressDto>("api/progress");
+
+    private static int Level(int xp) => xp switch
+    {
+        <= 0 => 0,
+        < 20 => 1,
+        < 50 => 2,
+        < 100 => 3,
+        _ => 4,
+    };
+}

@@ -1,0 +1,13 @@
+<h1>Master Workbench</h1>
+
+@if (Denied == 1)
+{
+    <div class="alert alert-danger">That Google account isn't allowed to sign in.</div>
+}
+
+@* A normal link, not NavLink: sign-in must leave the Blazor app and go to the server. *@
+<a class="btn btn-primary" href="/auth/login">Sign in with Google</a>
+
+@code {
+    [SupplyParameterFromQuery] public int? Denied { get; set; }
+}

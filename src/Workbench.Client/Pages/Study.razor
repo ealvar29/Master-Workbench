@@ -1,0 +1,127 @@
+@page "/study"
+@inject HttpClient Http
+
+<PageTitle>Study · Master Workbench</PageTitle>
+
+<h1 class="h3 mb-3">Optimizely CMS PaaS Core exam</h1>
+
+@if (overview is null)
+{
+    <p>Loading…</p>
+}
+else
+{
+    <div class="d-flex gap-2 mb-4">
+        <div class="card flex-fill text-center">
+            <div class="card-body py-2">
+                <div class="fs-3">⏳ @overview.DaysLeft</div>
+                <small class="text-muted">days to @overview.ExamDate.ToString("MMM d")</small>
+            </div>
+        </div>
+        <div class="card flex-fill text-center">
+            <div class="card-body py-2">
+                <div class="fs-3">📚 @(overview.TotalMinutes / 60)h @(overview.TotalMinutes % 60)m</div>
+                <small class="text-muted">studied</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2 class="h5">Log a session</h2>
+            <div class="row g-2 mb-2">
+                <div class="col-8">
+                    <select class="form-select" @bind="session.TopicId">
+                        <option value="">General study</option>
+                        @foreach (var topic in overview.Topics)
+                        {
+                            <option value="@topic.Id">@topic.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-4">
+                    <input class="form-control" type="number" min="1" max="600" @bind="session.Minutes" />
+                </div>
+            </div>
+            <input class="form-control mb-2" placeholder="What did you cover? (optional)" @bind="session.Note" />
+            <button class="btn btn-primary" @onclick="LogSession">Log @session.Minutes min</button>
+            @if (lastResult is not null)
+            {
+                <span class="ms-2 text-success">
+                    +@lastResult.Xp XP @(lastResult.LeveledUp ? $"· Exam Lv {lastResult.SkillLevel} 🎉" : "")
+                </span>
+            }
+        </div>
+    </div>
+
+    <h2 class="h5">Topics</h2>
+    <div class="input-group mb-3">
+        <input class="form-control" placeholder="Add a topic, e.g. Content types &amp; properties" @bind="newTopic" />
+        <button class="btn btn-outline-primary" @onclick="AddTopic">Add</button>
+    </div>
+
+    @if (overview.Topics.Count == 0)
+    {
+        <p class="text-muted">Add the exam's topic areas, then mark each one as you go.</p>
+    }
+    <ul class="list-group">
+        @foreach (var topic in overview.Topics)
+        {
+            <li class="list-group-item d-flex align-items-center gap-2">
+                <span>@StatusIcon(topic.Status)</span>
+                <div class="flex-grow-1">
+                    <div>@topic.Name</div>
+                    <small class="text-muted">@topic.MinutesStudied min</small>
+                </div>
+                <select class="form-select form-select-sm w-auto" value="@topic.Status"
+                        @onchange="e => SetStatus(topic, Enum.Parse<TopicStatus>(e.Value!.ToString()!))">
+                    @foreach (var status in Enum.GetValues<TopicStatus>())
+                    {
+                        <option value="@status">@status</option>
+                    }
+                </select>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private StudyOverviewDto? overview;
+    private StudySessionInput session = new();
+    private CompletionResult? lastResult;
+    private string newTopic = "";
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load() => overview = await Http.GetFromJsonAsync<StudyOverviewDto>("api/study");
+
+    private async Task LogSession()
+    {
+        var response = await Http.PostAsJsonAsync("api/study/sessions", session);
+        lastResult = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<CompletionResult>() : null;
+        session = new StudySessionInput { TopicId = session.TopicId };
+        await Load();
+    }
+
+    private async Task AddTopic()
+    {
+        if (string.IsNullOrWhiteSpace(newTopic))
+            return;
+        await Http.PostAsJsonAsync("api/study/topics", new StudyTopicInput { Name = newTopic });
+        newTopic = "";
+        await Load();
+    }
+
+    private async Task SetStatus(StudyTopicDto topic, TopicStatus status)
+    {
+        await Http.PutAsJsonAsync($"api/study/topics/{topic.Id}", new StudyTopicInput { Name = topic.Name, Status = status });
+        await Load();
+    }
+
+    private static string StatusIcon(TopicStatus status) => status switch
+    {
+        TopicStatus.Confident => "🟢",
+        TopicStatus.Learning => "🟡",
+        _ => "⚪",
+    };
+}

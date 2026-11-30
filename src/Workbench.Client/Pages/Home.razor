@@ -1,39 +1,99 @@
 ﻿@page "/"
 @inject HttpClient Http
 
-<PageTitle>Master Workbench</PageTitle>
+<PageTitle>Today · Master Workbench</PageTitle>
 
-@if (user is null)
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Today</h1>
+    @if (today is not null)
+    {
+        <span class="badge text-bg-warning fs-6">🔥 @today.CurrentStreak day streak</span>
+    }
+</div>
+
+@if (lastCompletion is not null)
+{
+    <div class="alert alert-success d-flex justify-content-between align-items-center py-2">
+        <span>
+            +@lastCompletion.Xp XP · @lastCompletion.Skill
+            @if (lastCompletion.LeveledUp)
+            {
+                <strong> · Level up! Lv @lastCompletion.SkillLevel 🎉</strong>
+            }
+        </span>
+        <button class="btn btn-sm btn-outline-success" @onclick="() => Undo(lastCompletion.EventId)">Undo</button>
+    </div>
+}
+
+@if (today is null)
 {
     <p>Loading…</p>
 }
-else if (!user.IsAuthenticated)
+else if (today.Items.Count == 0)
 {
-    <h1>Master Workbench</h1>
-    @if (denied)
-    {
-        <div class="alert alert-danger">That Google account isn't allowed to sign in.</div>
-    }
-    @* A normal link, not NavLink: sign-in must leave the Blazor app and go to the server. *@
-    <a class="btn btn-primary" href="/auth/login">Sign in with Google</a>
+    <p class="text-muted">Nothing scheduled today. <a href="tasks">Add chores, tasks or habits.</a></p>
 }
 else
 {
-    <h1>Hi, @user.Name</h1>
-    <p>Phase 0 is running. Tasks, XP and the coach arrive in Phase 1.</p>
-    <form method="post" action="/auth/logout">
-        <button class="btn btn-outline-secondary" type="submit">Sign out</button>
-    </form>
+    <ul class="list-group">
+        @foreach (var item in today.Items)
+        {
+            <li class="list-group-item d-flex align-items-center gap-3 @(item.IsDone ? "text-muted" : "")">
+                <input type="checkbox" class="form-check-input fs-4 m-0" checked="@item.IsDone" disabled="@busy"
+                       @onchange="() => Toggle(item)" />
+                <div class="flex-grow-1">
+                    <div class="@(item.IsDone ? "text-decoration-line-through" : "")">@item.Title</div>
+                    <small class="text-muted">
+                        @item.Skill · +@item.Xp XP
+                        @if (item.IsOverdue)
+                        {
+                            <span class="text-danger"> · overdue</span>
+                        }
+                    </small>
+                </div>
+            </li>
+        }
+    </ul>
 }
 
 @code {
-    [SupplyParameterFromQuery] public int? Denied { get; set; }
+    private TodayDto? today;
+    private CompletionResult? lastCompletion;
+    private bool busy;
 
-    private UserInfo? user;
-    private bool denied => Denied == 1;
+    protected override Task OnInitializedAsync() => Load();
 
-    protected override async Task OnInitializedAsync()
+    private async Task Load() => today = await Http.GetFromJsonAsync<TodayDto>("api/today");
+
+    private async Task Toggle(TodayItemDto item)
     {
-        user = await Http.GetFromJsonAsync<UserInfo>("api/me");
+        busy = true;
+        try
+        {
+            if (item.IsDone && item.CompletionEventId is { } eventId)
+            {
+                await Http.PostAsync($"api/events/{eventId}/undo", null);
+                lastCompletion = null;
+            }
+            else
+            {
+                var response = await Http.PostAsync($"api/tasks/{item.TaskId}/complete", null);
+                lastCompletion = response.IsSuccessStatusCode
+                    ? await response.Content.ReadFromJsonAsync<CompletionResult>()
+                    : null;
+            }
+            await Load();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Undo(long eventId)
+    {
+        await Http.PostAsync($"api/events/{eventId}/undo", null);
+        lastCompletion = null;
+        await Load();
     }
 }

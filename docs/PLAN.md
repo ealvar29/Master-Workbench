@@ -38,7 +38,7 @@ Every completed thing (chore, Strava run, study session, flashcard review, cooke
 | Phase | Ships | Status |
 |---|---|---|
 | 0 | Solution, Google login, Postgres, Railway deploy, installable PWA | ✅ live 2026-11-30 |
-| 1 | Tasks, chores, habits, `ActivityEvent`, XP + streaks, exam study tracker | |
+| 1 | Tasks, chores, habits, `ActivityEvent`, XP + streaks, exam study tracker | 🔵 deployed 2026-11-30, verifying |
 | 2 | Web push + Hangfire reminders | |
 | 3 | Strava import + workout log | |
 | 4 | Meal coach: weekly template, races, recipes, grocery list, `/coach-week` | |

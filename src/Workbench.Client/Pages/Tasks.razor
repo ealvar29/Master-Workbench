@@ -1,0 +1,154 @@
+@page "/tasks"
+@inject HttpClient Http
+
+<PageTitle>Tasks · Master Workbench</PageTitle>
+
+<h1 class="h3 mb-3">Tasks, chores &amp; habits</h1>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5">@(editingId is null ? "Add" : "Edit")</h2>
+
+        <div class="mb-2">
+            <input class="form-control" placeholder="e.g. Take out the trash" @bind="input.Title" />
+        </div>
+
+        <div class="row g-2 mb-2">
+            <div class="col-6">
+                <label class="form-label small mb-0">Type</label>
+                <select class="form-select" @bind="input.Kind">
+                    @foreach (var kind in Enum.GetValues<TaskKind>())
+                    {
+                        <option value="@kind">@kind</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6">
+                <label class="form-label small mb-0">XP</label>
+                <input class="form-control" type="number" min="1" max="500" @bind="input.Xp" />
+            </div>
+        </div>
+
+        <div class="mb-2">
+            <label class="form-label small mb-0">Skill (which XP bar it feeds)</label>
+            <input class="form-control" list="skills" @bind="input.Skill" />
+            <datalist id="skills">
+                @foreach (var skill in Skills.Suggested)
+                {
+                    <option value="@skill"></option>
+                }
+            </datalist>
+        </div>
+
+        <div class="mb-2">
+            <label class="form-label small mb-0">Repeats on (leave empty for a one-off)</label>
+            <div class="d-flex flex-wrap gap-1">
+                @foreach (var day in WeekOrder)
+                {
+                    var selected = input.Repeats.HasFlag(day);
+                    <button type="button" class="btn btn-sm @(selected ? "btn-primary" : "btn-outline-secondary")"
+                            @onclick="() => input.Repeats ^= day">@day.ToString()[..3]</button>
+                }
+            </div>
+        </div>
+
+        @if (input.Repeats == Weekdays.None)
+        {
+            <div class="mb-2">
+                <label class="form-label small mb-0">Due date (optional)</label>
+                <input class="form-control" type="date" @bind="input.DueDate" />
+            </div>
+        }
+
+        @if (error is not null)
+        {
+            <div class="alert alert-danger py-1 small">@error</div>
+        }
+
+        <button class="btn btn-primary" @onclick="Save">@(editingId is null ? "Add" : "Save")</button>
+        @if (editingId is not null)
+        {
+            <button class="btn btn-link" @onclick="Reset">Cancel</button>
+        }
+    </div>
+</div>
+
+@if (tasks is null)
+{
+    <p>Loading…</p>
+}
+else
+{
+    <ul class="list-group">
+        @foreach (var task in tasks)
+        {
+            <li class="list-group-item d-flex align-items-center gap-2">
+                <div class="flex-grow-1">
+                    <div>@task.Title</div>
+                    <small class="text-muted">@task.Kind · @task.Skill · +@task.Xp XP · @Describe(task)</small>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary" @onclick="() => Edit(task)">Edit</button>
+                <button class="btn btn-sm btn-outline-danger" @onclick="() => Archive(task.Id)">Archive</button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private static readonly Weekdays[] WeekOrder =
+        [Weekdays.Monday, Weekdays.Tuesday, Weekdays.Wednesday, Weekdays.Thursday, Weekdays.Friday, Weekdays.Saturday, Weekdays.Sunday];
+
+    private List<TaskItemDto>? tasks;
+    private TaskItemInput input = new();
+    private int? editingId;
+    private string? error;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load() => tasks = await Http.GetFromJsonAsync<List<TaskItemDto>>("api/tasks");
+
+    private async Task Save()
+    {
+        var response = editingId is null
+            ? await Http.PostAsJsonAsync("api/tasks", input)
+            : await Http.PutAsJsonAsync($"api/tasks/{editingId}", input);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            error = "Check the title, skill and XP (1–500).";
+            return;
+        }
+        Reset();
+        await Load();
+    }
+
+    private void Edit(TaskItemDto task)
+    {
+        editingId = task.Id;
+        input = new TaskItemInput
+        {
+            Title = task.Title, Kind = task.Kind, Skill = task.Skill, Xp = task.Xp, Repeats = task.Repeats, DueDate = task.DueDate,
+        };
+    }
+
+    private void Reset()
+    {
+        editingId = null;
+        input = new TaskItemInput();
+        error = null;
+    }
+
+    private async Task Archive(int id)
+    {
+        await Http.DeleteAsync($"api/tasks/{id}");
+        await Load();
+    }
+
+    private static string Describe(TaskItemDto task) => task switch
+    {
+        { Repeats: Weekdays.Every } => "every day",
+        { Repeats: not Weekdays.None } => string.Join(", ", WeekOrder.Where(d => task.Repeats.HasFlag(d)).Select(d => d.ToString()[..3])),
+        { DueDate: { } due } => $"due {due:MMM d}",
+        _ => "one-off",
+    };
+}
