@@ -10,6 +10,8 @@ public class AppClock(IConfiguration config, TimeProvider time)
 
     public DateOnly Today => LocalDate(Now);
 
+    public DateTime LocalNow => TimeZoneInfo.ConvertTime(Now, _zone).DateTime;
+
     public DateOnly LocalDate(DateTimeOffset instant) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, _zone).DateTime);
 }

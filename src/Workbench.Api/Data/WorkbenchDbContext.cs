@@ -13,6 +13,10 @@ public class WorkbenchDbContext(DbContextOptions<WorkbenchDbContext> options)
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
     public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
     public DbSet<StudyTopic> StudyTopics => Set<StudyTopic>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+    public DbSet<VapidKeyPair> VapidKeyPairs => Set<VapidKeyPair>();
+    public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
+    public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -37,6 +41,20 @@ public class WorkbenchDbContext(DbContextOptions<WorkbenchDbContext> options)
         {
             e.Property(t => t.Name).HasMaxLength(200);
             e.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
+        });
+
+        model.Entity<PushDevice>(e =>
+        {
+            e.Property(d => d.Endpoint).HasMaxLength(1000);
+            e.Property(d => d.P256dh).HasMaxLength(200);
+            e.Property(d => d.Auth).HasMaxLength(100);
+            e.HasIndex(d => d.Endpoint).IsUnique();
+        });
+
+        model.Entity<NotificationLog>(e =>
+        {
+            e.Property(l => l.Key).HasMaxLength(200);
+            e.HasIndex(l => l.Key).IsUnique();
         });
     }
 }

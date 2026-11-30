@@ -60,6 +60,11 @@
             </div>
         }
 
+        <div class="mb-2">
+            <label class="form-label small mb-0">Remind me at (optional, on days it's due)</label>
+            <input class="form-control" type="time" @bind="input.RemindAt" />
+        </div>
+
         @if (error is not null)
         {
             <div class="alert alert-danger py-1 small">@error</div>
@@ -85,7 +90,13 @@ else
             <li class="list-group-item d-flex align-items-center gap-2">
                 <div class="flex-grow-1">
                     <div>@task.Title</div>
-                    <small class="text-muted">@task.Kind · @task.Skill · +@task.Xp XP · @Describe(task)</small>
+                    <small class="text-muted">
+                        @task.Kind · @task.Skill · +@task.Xp XP · @Describe(task)
+                        @if (task.RemindAt is { } at)
+                        {
+                            <span> · 🔔 @at.ToString("h:mm tt")</span>
+                        }
+                    </small>
                 </div>
                 <button class="btn btn-sm btn-outline-secondary" @onclick="() => Edit(task)">Edit</button>
                 <button class="btn btn-sm btn-outline-danger" @onclick="() => Archive(task.Id)">Archive</button>
@@ -128,6 +139,7 @@ else
         input = new TaskItemInput
         {
             Title = task.Title, Kind = task.Kind, Skill = task.Skill, Xp = task.Xp, Repeats = task.Repeats, DueDate = task.DueDate,
+            RemindAt = task.RemindAt,
         };
     }
 

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Workbench.Api.Data;
 using Workbench.Api.Endpoints;
 using Workbench.Api.Game;
+using Workbench.Api.Notifications;
 using Workbench.Shared;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -64,6 +65,9 @@ builder.Services
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AppClock>();
+builder.Services.AddSingleton<PushKeyring>();
+builder.Services.AddScoped<PushSender>();
+builder.Services.AddHostedService<ReminderService>();
 builder.Services.AddHealthChecks().AddDbContextCheck<WorkbenchDbContext>();
 
 // Railway terminates HTTPS at its proxy and forwards plain HTTP. Without this the app thinks
@@ -78,7 +82,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
-    await scope.ServiceProvider.GetRequiredService<WorkbenchDbContext>().Database.MigrateAsync();
+{
+    var db = scope.ServiceProvider.GetRequiredService<WorkbenchDbContext>();
+    await db.Database.MigrateAsync();
+    await app.Services.GetRequiredService<PushKeyring>().LoadAsync(db, $"mailto:{allowedEmail}");
+}
 
 app.UseForwardedHeaders();
 
@@ -105,6 +113,7 @@ var api = app.MapGroup("/api").RequireAuthorization();
 api.MapTaskEndpoints();
 api.MapProgressEndpoints();
 api.MapStudyEndpoints();
+api.MapNotificationEndpoints();
 
 app.MapHealthChecks("/health");
 

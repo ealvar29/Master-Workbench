@@ -25,7 +25,7 @@ public static class WeekdaysExtensions
     public static Weekdays ToFlag(this DayOfWeek day) => (Weekdays)(1 << (int)day);
 }
 
-public record TaskItemDto(int Id, string Title, TaskKind Kind, string Skill, int Xp, Weekdays Repeats, DateOnly? DueDate);
+public record TaskItemDto(int Id, string Title, TaskKind Kind, string Skill, int Xp, Weekdays Repeats, DateOnly? DueDate, TimeOnly? RemindAt);
 
 public class TaskItemInput
 {
@@ -35,6 +35,7 @@ public class TaskItemInput
     public int Xp { get; set; } = 10;
     public Weekdays Repeats { get; set; }
     public DateOnly? DueDate { get; set; }
+    public TimeOnly? RemindAt { get; set; }
 }
 
 public record TodayItemDto(int TaskId, string Title, TaskKind Kind, string Skill, int Xp, bool IsDone, long? CompletionEventId, bool IsOverdue);

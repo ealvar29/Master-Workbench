@@ -8,7 +8,8 @@ A personal, gamified command centre: chores, habits, workouts, runs, meals, Span
 |---|---|
 | Stack | ASP.NET Core (.NET 10 LTS) API hosting a Blazor WebAssembly PWA, Postgres on Railway |
 | Users | Single user, Google sign-in restricted to `Auth:AllowedEmail` |
-| Notifications | Web push to the installed PWA (Android / Chrome) |
+| Notifications | Web push to the installed PWA (Android / Chrome). VAPID keys generated on first startup and stored in Postgres |
+| Scheduler | In-process `BackgroundService` ticking every minute (Railway runs one always-on instance). `NotificationLog` unique keys make each reminder fire at most once. Hangfire deferred until jobs need retries or a dashboard |
 | Email | Gmail API rules turn emails (Chewy Autoship, bills) into reminders |
 | Fitness | Strava import via webhook for runs. Strength workouts are logged in the app (per set: weight, reps, effort 1–10) |
 | Home gym | Bench + kettlebells 15 / 20 / 30 lb. The coach only suggests exercises this equipment allows |
@@ -31,7 +32,7 @@ Every completed thing (chore, Strava run, study session, flashcard review, cooke
 
 1. `GET /api/coach/context` returns the weekly template, races, the last 7 days of Strava, unread notes, and recipe ratings.
 2. Claude Code writes the week's plan, recipes, grocery list and new flashcards.
-3. `POST /api/coach/plan` stores it. Hangfire and web push deliver it during the week with no AI calls.
+3. `POST /api/coach/plan` stores it. The reminder service and web push deliver it during the week with no AI calls.
 
 ## Phases
 
@@ -39,7 +40,7 @@ Every completed thing (chore, Strava run, study session, flashcard review, cooke
 |---|---|---|
 | 0 | Solution, Google login, Postgres, Railway deploy, installable PWA | ✅ live 2026-11-30 |
 | 1 | Tasks, chores, habits, `ActivityEvent`, XP + streaks, exam study tracker | 🔵 deployed 2026-11-30, verifying |
-| 2 | Web push + Hangfire reminders | |
+| 2 | Web push, morning digest, per-task reminders, streak saver, Settings page | 🔵 deployed 2026-11-30, verifying |
 | 3 | Strava import + workout log | |
 | 4 | Meal coach: weekly template, races, recipes, grocery list, `/coach-week` | |
 | 5 | Gmail rules (Chewy, bills / subscriptions) | |

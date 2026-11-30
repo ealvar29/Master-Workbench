@@ -25,43 +25,10 @@ public static class TaskEndpoints
         var today = clock.Today;
         var tasks = await db.TaskItems.Where(t => !t.IsArchived).ToListAsync();
         var ledger = await ActivityLedger.LoadAsync(db, clock);
-        var items = new List<TodayItemDto>();
+        var items = TodayPlanner.Plan(tasks, ledger, today).Select(p => p.ToDto()).ToList();
 
-        foreach (var task in tasks)
-        {
-            var completions = ledger.Effective
-                .Where(e => e.Event.TaskItemId == task.Id && e.Event.Kind == EventKinds.TaskCompleted)
-                .ToList();
-
-            if (Schedule.IsRecurring(task))
-            {
-                if (!Schedule.IsDueOn(task, today))
-                    continue;
-                var doneToday = completions.FirstOrDefault(c => c.Date == today);
-                items.Add(ToTodayItem(task, doneToday, isOverdue: false));
-            }
-            else
-            {
-                var done = completions.FirstOrDefault();
-                if (done is not null && done.Date != today)
-                    continue;   // finished on an earlier day
-                if (done is null && task.DueDate > today)
-                    continue;   // not due yet (no due date = always shown)
-                items.Add(ToTodayItem(task, done, isOverdue: done is null && task.DueDate < today));
-            }
-        }
-
-        var ordered = items
-            .OrderBy(i => i.IsDone)
-            .ThenByDescending(i => i.IsOverdue)
-            .ThenBy(i => i.Title)
-            .ToList();
-
-        return new TodayDto(today, ordered, Streaks.Current(ledger.ActiveDays, today));
+        return new TodayDto(today, items, Streaks.Current(ledger.ActiveDays, today));
     }
-
-    private static TodayItemDto ToTodayItem(TaskItem task, LedgerEntry? completion, bool isOverdue) =>
-        new(task.Id, task.Title, task.Kind, task.Skill, task.Xp, completion is not null, completion?.Event.Id, isOverdue);
 
     private static async Task<Results<Created<TaskItemDto>, ValidationProblem>> CreateTask(
         TaskItemInput input, WorkbenchDbContext db, AppClock clock)
@@ -170,6 +137,7 @@ public static class TaskEndpoints
         task.Xp = input.Xp;
         task.Repeats = input.Repeats & Weekdays.Every;
         task.DueDate = task.Repeats == Weekdays.None ? input.DueDate : null;
+        task.RemindAt = input.RemindAt;
     }
 
     private static Dictionary<string, string[]>? Validate(TaskItemInput input)

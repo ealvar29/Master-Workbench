@@ -1,0 +1,182 @@
+@page "/settings"
+@implements IAsyncDisposable
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<PageTitle>Settings · Master Workbench</PageTitle>
+
+<h1 class="h3 mb-3">Settings</h1>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5">Notifications on this device</h2>
+
+        @switch (state)
+        {
+            case PushState.Loading:
+                <p>Checking…</p>
+                break;
+            case PushState.Unsupported:
+                <p class="text-muted">This browser can't receive push notifications. On your Pixel, use Chrome.</p>
+                break;
+            case PushState.Blocked:
+                <p class="text-danger">Notifications are blocked. In Chrome: tap the icon left of the address bar → Permissions → Notifications → Allow, then reload.</p>
+                break;
+            case PushState.Off:
+                <p class="text-muted">Off on this device.</p>
+                <button class="btn btn-primary" disabled="@busy" @onclick="Enable">Enable notifications</button>
+                break;
+            case PushState.On:
+                <p class="text-success">✅ On for this device.</p>
+                <button class="btn btn-outline-primary me-2" disabled="@busy" @onclick="SendTest">Send test notification</button>
+                <button class="btn btn-link text-danger" disabled="@busy" @onclick="Disable">Turn off</button>
+                break;
+        }
+
+        @if (message is not null)
+        {
+            <div class="mt-2 small">@message</div>
+        }
+    </div>
+</div>
+
+@if (settings is not null)
+{
+    <div class="card">
+        <div class="card-body">
+            <h2 class="h5">Reminders</h2>
+
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <input class="form-check-input m-0" type="checkbox" id="digest" @bind="settings.MorningDigestEnabled" />
+                <label class="flex-grow-1" for="digest">☀️ Morning digest</label>
+                <input class="form-control w-auto" type="time" @bind="settings.MorningDigestAt" />
+            </div>
+
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <input class="form-check-input m-0" type="checkbox" id="streak" @bind="settings.StreakSaverEnabled" />
+                <label class="flex-grow-1" for="streak">🔥 Streak saver (only if nothing done yet)</label>
+                <input class="form-control w-auto" type="time" @bind="settings.StreakSaverAt" />
+            </div>
+
+            <p class="small text-muted">Per-task reminders are set on each task in Tasks.</p>
+
+            <button class="btn btn-primary" @onclick="SaveSettings">Save</button>
+            @if (saved)
+            {
+                <span class="ms-2 text-success">Saved</span>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private enum PushState { Loading, Unsupported, Blocked, Off, On }
+
+    private IJSObjectReference? push;
+    private PushState state = PushState.Loading;
+    private EditableSettings? settings;
+    private string? message;
+    private bool busy;
+    private bool saved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var dto = await Http.GetFromJsonAsync<NotificationSettingsDto>("api/notifications/settings");
+        settings = EditableSettings.From(dto!);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        push = await JS.InvokeAsync<IJSObjectReference>("import", "./js/push.js");
+        await RefreshState();
+        StateHasChanged();
+    }
+
+    private async Task RefreshState()
+    {
+        var js = push!;
+        if (!await js.InvokeAsync<bool>("isSupported"))
+            state = PushState.Unsupported;
+        else if (await js.InvokeAsync<string>("permission") == "denied")
+            state = PushState.Blocked;
+        else
+            state = await js.InvokeAsync<string?>("currentEndpoint") is null ? PushState.Off : PushState.On;
+    }
+
+    private async Task Enable()
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            var key = await Http.GetFromJsonAsync<PushPublicKeyDto>("api/push/public-key");
+            var subscription = await push!.InvokeAsync<PushSubscriptionInput?>("subscribe", key!.PublicKey);
+            if (subscription is not null)
+            {
+                var response = await Http.PostAsJsonAsync("api/push/subscribe", subscription);
+                message = response.IsSuccessStatusCode ? "Enabled. Try a test notification." : "The server rejected the subscription.";
+            }
+            await RefreshState();
+        }
+        catch (JSException ex)
+        {
+            message = $"Couldn't enable notifications: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Disable()
+    {
+        busy = true;
+        if (await push!.InvokeAsync<string?>("unsubscribe") is { } endpoint)
+            await Http.PostAsJsonAsync("api/push/unsubscribe", new PushSubscriptionInput { Endpoint = endpoint });
+        await RefreshState();
+        busy = false;
+    }
+
+    private async Task SendTest()
+    {
+        busy = true;
+        var response = await Http.PostAsync("api/push/test", null);
+        var result = await response.Content.ReadFromJsonAsync<PushTestResultDto>();
+        message = result?.DevicesReached > 0
+            ? $"Sent to {result.DevicesReached} device(s). It should appear within a few seconds."
+            : "No devices reached. Try turning notifications off and on again.";
+        busy = false;
+    }
+
+    private async Task SaveSettings()
+    {
+        await Http.PutAsJsonAsync("api/notifications/settings", settings!.ToDto());
+        saved = true;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (push is not null)
+            await push.DisposeAsync();
+    }
+
+    // Records are immutable, so the form binds to this mutable copy.
+    private class EditableSettings
+    {
+        public bool MorningDigestEnabled { get; set; }
+        public TimeOnly MorningDigestAt { get; set; }
+        public bool StreakSaverEnabled { get; set; }
+        public TimeOnly StreakSaverAt { get; set; }
+
+        public static EditableSettings From(NotificationSettingsDto d) => new()
+        {
+            MorningDigestEnabled = d.MorningDigestEnabled, MorningDigestAt = d.MorningDigestAt,
+            StreakSaverEnabled = d.StreakSaverEnabled, StreakSaverAt = d.StreakSaverAt,
+        };
+
+        public NotificationSettingsDto ToDto() => new(MorningDigestEnabled, MorningDigestAt, StreakSaverEnabled, StreakSaverAt);
+    }
+}

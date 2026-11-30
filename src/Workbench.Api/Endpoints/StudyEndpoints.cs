@@ -16,9 +16,11 @@ public static class StudyEndpoints
         api.MapPost("/study/sessions", LogSession);
     }
 
+    internal static DateOnly ExamDate(IConfiguration config) => DateOnly.Parse(config["Study:ExamDate"] ?? "2027-01-04");
+
     private static async Task<StudyOverviewDto> GetOverview(WorkbenchDbContext db, AppClock clock, IConfiguration config)
     {
-        var examDate = DateOnly.Parse(config["Study:ExamDate"] ?? "2027-01-04");
+        var examDate = ExamDate(config);
         var ledger = await ActivityLedger.LoadAsync(db, clock);
         var sessions = ledger.Effective.Where(e => e.Event.Kind == EventKinds.StudySession).ToList();
         var minutesByTopic = sessions
