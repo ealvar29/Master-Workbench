@@ -43,8 +43,10 @@ async function onFetch(event) {
         // For all navigation requests, try to serve index.html from cache,
         // unless that request is for an offline resource.
         // If you need some URLs to be server-rendered, edit the following check to exclude those URLs
-        // /auth/* must reach the server, otherwise Google sign-in would just reload the cached app.
-        const isServerRoute = new URL(event.request.url).pathname.startsWith('/auth/');
+        // Sign-in routes must reach the server: /auth/* starts it, /signin-google is Google's callback.
+        // Serving the cached index.html for these would break the login flow.
+        const path = new URL(event.request.url).pathname;
+        const isServerRoute = path.startsWith('/auth/') || path.startsWith('/signin-');
         const shouldServeIndexHtml = event.request.mode === 'navigate'
             && !isServerRoute
             && !manifestUrlList.some(url => url === event.request.url);
